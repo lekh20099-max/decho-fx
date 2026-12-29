@@ -50,14 +50,19 @@ small,.note{color:#aab4c5;line-height:1.5}
 
 <section class="panel">
   <strong>2. Chất âm D.ECHO</strong>
-  <label>Delay time <span class="value" id="delayVal">420 ms</span></label>
-  <input id="delay" type="range" min="180" max="850" value="420" step="10">
-  <label>Feedback <span class="value" id="feedbackVal">48%</span></label>
-  <input id="feedback" type="range" min="20" max="78" value="48">
-  <label>Độ tối tiếng lặp <span class="value" id="filterVal">1.8 kHz</span></label>
-  <input id="filter" type="range" min="500" max="8000" value="1800" step="100">
-  <label>Độ dài đoạn được lấy <span class="value" id="burstVal">180 ms</span></label>
-  <input id="burst" type="range" min="80" max="600" value="180" step="10">
+  
+<label>BPM <span class="value" id="bpmVal">140 BPM</span></label>
+<input id="bpm" type="range" min="70" max="180" value="140" step="1">
+
+<label>Beat FX <span class="value">1/4</span></label>
+<label>Delay time <span class="value" id="delayVal">107 ms</span></label>
+
+<label>Feedback <span class="value" id="feedbackVal">48%</span></label>
+<input id="feedback" type="range" min="20" max="78" value="48">
+
+<label>Độ tối tiếng lặp <span class="value" id="filterVal">1.8 kHz</span></label>
+<input id="filter" type="range" min="500" max="8000" value="1800" step="100">
+
 </section>
 
 <section class="panel">
@@ -92,11 +97,20 @@ let busy = false;
 let runTimer = null;
 
 function labels() {
-  $('delayVal').textContent = $('delay').value + ' ms';
+  const bpm = +$('bpm').value;
+  $('bpmVal').textContent = bpm + ' BPM';
+  $('delayVal').textContent =
+    (60000 / (bpm * 4)).toFixed(0) + ' ms';
   $('feedbackVal').textContent = $('feedback').value + '%';
-  $('filterVal').textContent = (+$('filter').value / 1000).toFixed(1) + ' kHz';
-  $('burstVal').textContent = $('burst').value + ' ms';
+  $('filterVal').textContent =
+    (+$('filter').value / 1000).toFixed(1) + ' kHz';
 }
+
+['bpm','feedback','filter'].forEach(id =>
+  $(id).addEventListener('input', labels)
+);
+labels();
+
 ['delay','feedback','filter','burst'].forEach(id => $(id).addEventListener('input', labels));
 labels();
 
@@ -192,59 +206,62 @@ playBtn.addEventListener('click', async () => {
 player.addEventListener('play', () => { playBtn.textContent = 'Ⅱ Tạm dừng'; });
 player.addEventListener('pause', () => { playBtn.textContent = '▶ Phát'; });
 
+let echoActive = false;
+
 echoBtn.addEventListener('click', async () => {
   try {
     initAudio();
-    if (audioCtx.state === 'suspended') await audioCtx.resume();
+
+    if (audioCtx.state === 'suspended') {
+      await audioCtx.resume();
+    }
+
     if (player.paused) {
       $('status').textContent = 'Hãy nhấn Phát trước.';
       return;
     }
-    if (busy) {
-      $('status').textContent = 'Đuôi D.ECHO đang chạy. Chờ kết thúc rồi thử lại.';
-      return;
-    }
-
-    busy = true;
-    echoBtn.disabled = true;
 
     const now = audioCtx.currentTime;
-    const delaySeconds = +$('delay').value / 1000;
+    const bpm = +$('bpm').value;
+    const delaySeconds = 15 / bpm;
     const feedback = +$('feedback').value / 100;
     const cutoff = +$('filter').value;
-    const burstSeconds = +$('burst').value / 1000;
 
-    delayNode.delayTime.setTargetAtTime(delaySeconds, now, 0.012);
-    feedbackNode.gain.setTargetAtTime(feedback, now, 0.012);
-    filterNode.frequency.setTargetAtTime(cutoff, now, 0.012);
+    delayNode.delayTime.setTargetAtTime(
+      delaySeconds, now, 0.015
+    );
 
-    // Chỉ gửi một lát âm thanh ngắn vào delay rồi đóng send.
+    feedbackNode.gain.setTargetAtTime(
+      feedback, now, 0.015
+    );
+
+    filterNode.frequency.setTargetAtTime(
+      cutoff, now, 0.015
+    );
+
     sendNode.gain.cancelScheduledValues(now);
-    sendNode.gain.setValueAtTime(0, now);
-    sendNode.gain.linearRampToValueAtTime(0.9, now + 0.008);
-    sendNode.gain.setValueAtTime(0.9, now + burstSeconds);
-    sendNode.gain.linearRampToValueAtTime(0, now + burstSeconds + 0.025);
-
-    // Tính thời gian đuôi dựa trên feedback để không cắt mất các lần lặp.
-    const repeats = Math.max(4, Math.ceil(Math.log(0.018) / Math.log(Math.max(0.2, feedback))));
-    const tailSeconds = Math.min(15, delaySeconds * repeats + 0.25);
-
     wetNode.gain.cancelScheduledValues(now);
-    wetNode.gain.setValueAtTime(0, now);
-    wetNode.gain.linearRampToValueAtTime(0.88, now + 0.012);
-    wetNode.gain.setValueAtTime(0.88, now + tailSeconds);
-    wetNode.gain.linearRampToValueAtTime(0, now + tailSeconds + 0.75);
 
-    $('status').textContent = 'D.ECHO đang chạy…';
-    if (runTimer) clearTimeout(runTimer);
-    runTimer = setTimeout(() => {
-      busy = false;
-      echoBtn.disabled = false;
-      $('status').textContent = 'Sẵn sàng kích hoạt lần tiếp theo.';
-    }, (tailSeconds + 0.9) * 1000);
+    if (!echoActive) {
+      wetNode.gain.setTargetAtTime(0.85, now, 0.015);
+      sendNode.gain.setTargetAtTime(0.9, now, 0.015);
+
+      echoActive = true;
+      echoBtn.textContent = '■ TẮT D.ECHO';
+
+      $('status').textContent =
+        'D.ECHO 1/4 đang hoạt động.';
+    } else {
+      sendNode.gain.setTargetAtTime(0, now, 0.015);
+
+      echoActive = false;
+      echoBtn.textContent = 'D.ECHO';
+
+      $('status').textContent =
+        'Đã tắt đầu vào. Đuôi Echo đang tự tan dần.';
+    }
+
   } catch (e) {
-    busy = false;
-    echoBtn.disabled = false;
     $('status').textContent = 'Lỗi âm thanh: ' + e.message;
   }
 });
