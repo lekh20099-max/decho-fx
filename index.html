@@ -111,7 +111,9 @@ function labels() {
 );
 labels();
 
-['delay','feedback','filter','burst'].forEach(id => $(id).addEventListener('input', labels));
+['bpm','feedback','filter'].forEach(id =>
+  $(id).addEventListener('input', labels)
+);
 labels();
 
 function initAudio() {
