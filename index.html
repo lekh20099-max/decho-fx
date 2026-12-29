@@ -1,0 +1,154 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="theme-color" content="#10141c">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="D.ECHO">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-192.png">
+<title>D.ECHO FX</title>
+<style>
+:root{color-scheme:dark;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+*{box-sizing:border-box}body{margin:0;background:#10141c;color:#f4f6fb;padding:20px 16px 40px;max-width:700px;margin-inline:auto}
+h1{font-size:30px;letter-spacing:.08em;margin:8px 0 3px}.sub{color:#aab4c5;font-size:13px;margin:0 0 20px}
+.panel{background:#1b2330;border:1px solid #344155;border-radius:17px;padding:16px;margin:14px 0}
+label{display:block;font-size:14px;color:#d9e0eb;margin:14px 0 7px}
+input[type=file]{display:block;width:100%;max-width:100%;font-size:14px;color:#eaf0f7}
+input[type=range]{width:100%;accent-color:#37d6a5;height:30px}
+.row{display:flex;justify-content:space-between;gap:10px;align-items:center}
+button{border:0;border-radius:13px;padding:14px 16px;font-weight:750;font-size:16px}
+#play{background:#344155;color:white;flex:1}#echo{width:100%;min-height:104px;margin-top:15px;background:#00b98b;color:#071710;font-size:26px;letter-spacing:.08em;box-shadow:0 5px 0 #087a60}
+button:disabled{opacity:.45}audio{width:100%;margin-top:14px}
+small,.note{color:#aab4c5;line-height:1.5}.value{font-variant-numeric:tabular-nums;color:#fff}
+.status{margin-top:12px;color:#71e6bf;font-size:13px;min-height:20px;line-height:1.5}
+.warn{border-left:3px solid #e8b45b;padding-left:10px;color:#e6d7b7;font-size:13px;line-height:1.5}
+</style>
+</head>
+<body>
+<h1>D.ECHO</h1>
+<p class="sub">MỘT CHẠM · FX THỬ NGHIỆM TRÊN IPHONE</p>
+
+<section class="panel">
+<strong>1. Chọn nhạc</strong>
+<label for="file">Chọn MP3, M4A, AAC hoặc WAV từ ứng dụng Tệp</label>
+<input id="file" type="file" accept=".mp3,.m4a,.aac,.wav,.aiff,.aif,audio/*">
+<div id="fileInfo" class="status">Chưa chọn nhạc.</div>
+<audio id="player" controls preload="metadata"></audio>
+<div class="row" style="margin-top:12px">
+<button id="play" disabled>▶ Phát</button>
+<small id="duration">--:--</small>
+</div>
+</section>
+
+<section class="panel">
+<strong>2. Thông số hiệu ứng</strong>
+<label>Delay time <span class="value" id="delayVal">500 ms</span></label>
+<input id="delay" type="range" min="180" max="850" value="500" step="10">
+<label>Feedback <span class="value" id="feedbackVal">55%</span></label>
+<input id="feedback" type="range" min="20" max="78" value="55">
+<label>Độ tối tiếng lặp <span class="value" id="filterVal">2.2 kHz</span></label>
+<input id="filter" type="range" min="500" max="8000" value="2200" step="100">
+<label>Độ dài cú kích hoạt <span class="value" id="burstVal">220 ms</span></label>
+<input id="burst" type="range" min="80" max="600" value="220" step="10">
+</section>
+
+<section class="panel">
+<strong>3. Kích hoạt</strong>
+<button id="echo" disabled>D.ECHO</button>
+<div class="status" id="status">Chọn một file nhạc để bắt đầu.</div>
+<p class="note">Chạm một lần để lấy một đoạn ngắn của nhạc đưa vào delay. Tiếng lặp tự suy giảm; nhạc gốc vẫn tiếp tục phát.</p>
+</section>
+
+<section class="panel warn">
+Bản thử nghiệm độc lập, không kết nối hoặc chèn hiệu ứng vào WeDJ. Dùng âm lượng vừa phải. Trên iPhone, hãy nhấn Phát trước để cho phép trình duyệt khởi động âm thanh.
+</section>
+
+<script>
+const $=id=>document.getElementById(id);
+const fileInput=$('file'), player=$('player'), playBtn=$('play'), echoBtn=$('echo');
+let audioCtx=null, sourceNode=null, sendNode=null, delayNode=null, feedbackNode=null, filterNode=null, wetNode=null, objectUrl=null, busy=false;
+
+function labels(){
+ $('delayVal').textContent=$('delay').value+' ms';
+ $('feedbackVal').textContent=$('feedback').value+'%';
+ $('filterVal').textContent=(+$('filter').value/1000).toFixed(1)+' kHz';
+ $('burstVal').textContent=$('burst').value+' ms';
+}
+['delay','feedback','filter','burst'].forEach(id=>$(id).addEventListener('input',labels)); labels();
+
+function initAudio(){
+ if(audioCtx)return;
+ const AC=window.AudioContext||window.webkitAudioContext;
+ if(!AC)throw new Error('Safari này không hỗ trợ Web Audio API.');
+ audioCtx=new AC();
+ sourceNode=audioCtx.createMediaElementSource(player);
+ const dry=audioCtx.createGain(); dry.gain.value=1;
+ sendNode=audioCtx.createGain(); sendNode.gain.value=0;
+ delayNode=audioCtx.createDelay(2);
+ feedbackNode=audioCtx.createGain(); feedbackNode.gain.value=.55;
+ filterNode=audioCtx.createBiquadFilter(); filterNode.type='lowpass'; filterNode.frequency.value=2200; filterNode.Q.value=.7;
+ wetNode=audioCtx.createGain(); wetNode.gain.value=.9;
+ sourceNode.connect(dry); dry.connect(audioCtx.destination);
+ sourceNode.connect(sendNode); sendNode.connect(delayNode);
+ delayNode.connect(wetNode); wetNode.connect(audioCtx.destination);
+ delayNode.connect(filterNode); filterNode.connect(feedbackNode); feedbackNode.connect(delayNode);
+}
+
+fileInput.addEventListener('change',()=>{
+ const f=fileInput.files?.[0]; if(!f)return;
+ if(objectUrl)URL.revokeObjectURL(objectUrl);
+ objectUrl=URL.createObjectURL(f);
+ player.src=objectUrl; player.load();
+ $('fileInfo').textContent='Đã chọn: '+f.name+' ('+(f.size/1048576).toFixed(1)+' MB)';
+ $('status').textContent='Đã nạp file. Nhấn Phát để nghe thử.';
+ playBtn.disabled=false; echoBtn.disabled=false; playBtn.textContent='▶ Phát';
+});
+player.addEventListener('loadedmetadata',()=>{
+ const d=player.duration;
+ $('duration').textContent=Number.isFinite(d)?Math.floor(d/60)+':'+String(Math.floor(d%60)).padStart(2,'0'):'--:--';
+});
+player.addEventListener('error',()=>{
+ $('status').textContent='Không đọc được định dạng này. Hãy thử file MP3 hoặc M4A khác.';
+});
+playBtn.addEventListener('click',async()=>{
+ try{
+  initAudio(); if(audioCtx.state==='suspended')await audioCtx.resume();
+  if(player.paused){await player.play();playBtn.textContent='Ⅱ Tạm dừng';$('status').textContent='Đang phát. Chạm D.ECHO để kích hoạt.';}
+  else{player.pause();playBtn.textContent='▶ Phát';$('status').textContent='Đã tạm dừng.';}
+ }catch(e){$('status').textContent='Không phát được: '+e.message;}
+});
+player.addEventListener('play',()=>{playBtn.textContent='Ⅱ Tạm dừng';});
+player.addEventListener('pause',()=>{playBtn.textContent='▶ Phát';});
+
+echoBtn.addEventListener('click',async()=>{
+ try{
+  initAudio(); if(audioCtx.state==='suspended')await audioCtx.resume();
+  if(player.paused){$('status').textContent='Hãy nhấn Phát trước.';return;}
+  if(busy){$('status').textContent='Đuôi Echo đang chạy. Chờ kết thúc rồi thử lại.';return;}
+  busy=true;echoBtn.disabled=true;
+  const t=audioCtx.currentTime, delayMs=+$('delay').value, tail=Math.max(1800,delayMs/1000*5500);
+  delayNode.delayTime.setTargetAtTime(delayMs/1000,t,.015);
+  feedbackNode.gain.setTargetAtTime(+$('feedback').value/100,t,.01);
+  filterNode.frequency.setTargetAtTime(+$('filter').value,t,.015);
+  sendNode.gain.cancelScheduledValues(t);
+  sendNode.gain.setValueAtTime(.95,t);
+  const burst=+$('burst').value/1000;
+  sendNode.gain.setValueAtTime(.95,t+burst);
+  sendNode.gain.linearRampToValueAtTime(0,t+burst+.025);
+  wetNode.gain.cancelScheduledValues(t);
+  wetNode.gain.setValueAtTime(.9,t);
+  wetNode.gain.setValueAtTime(.9,t+tail/1000);
+  wetNode.gain.linearRampToValueAtTime(0,t+tail/1000+.9);
+  $('status').textContent='D.ECHO đang chạy…';
+  setTimeout(()=>{busy=false;echoBtn.disabled=false;$('status').textContent='Sẵn sàng kích hoạt lần tiếp theo.';},tail+1000);
+ }catch(e){busy=false;echoBtn.disabled=false;$('status').textContent='Lỗi âm thanh: '+e.message;}
+});
+
+if('serviceWorker' in navigator && location.protocol!=='file:'){
+ window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(()=>{}));
+}
+</script>
+</body></html>
