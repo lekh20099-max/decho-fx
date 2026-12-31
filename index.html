@@ -1,38 +1,160 @@
-D.ECHO
-DUB ECHO · WEB FX
-MOBILE AUDIO ENGINE
-01 / SOURCE
-＋ Chọn nhạc
-Chưa chọn nhạc
-▶ PHÁT
-DUB ECHO OFF
-FX LEVER · OFF / ON
-OFF
-Kéo sang phải để bật, kéo về trái để tắt. Bạn cũng có thể chạm nút DUB ECHO phía trên.
-Chọn một file nhạc để bắt đầu.
-DUB ECHO
-Echo màu âm · feedback · filter
-
-BPM
-140
-Tempo đồng bộ hiệu ứng
-TIME
-1/8 · 54 ms
-1/8
-1/4
-Thời gian lặp theo BPM
-INTENSITY
-55%
-FEEDBACK
-48%
-TONE / FILTER
-2.8 kHz
-Giảm Tone để Echo tối và dày hơn; tăng Tone để tiếng lặp sáng hơn.
-ECHO SOURCE
-ALL
-ALL
-MID
-HIGH
-Chọn dải tần được đưa vào Echo. Nhạc gốc vẫn giữ nguyên.
-D.ECHO · Dub Echo emulation using Web Audio API
-Âm thanh phụ thuộc trình duyệt, thiết bị và file nguồn.
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="theme-color" content="#0b1018">
+<title>D.ECHO — Dub Echo</title>
+<style>
+:root{color-scheme:dark;--bg:#0b1018;--panel:#141d29;--panel2:#101722;--line:#263548;--text:#eef4fb;--muted:#93a4b8;--cyan:#42d9e8;--orange:#ffad55;--green:#62e6a4}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 50% -15%,#203249 0,#0b1018 52%);color:var(--text);font-family:system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;min-height:100vh;padding:18px 14px 30px}
+main{max-width:620px;margin:auto}.top{display:flex;align-items:center;justify-content:space-between;margin:4px 2px 18px}.brand{font-weight:900;letter-spacing:2px;font-size:25px}.brand span{color:var(--cyan)}.sub{font-size:10px;color:var(--muted);letter-spacing:2px;margin-top:2px}.pill{font-size:10px;border:1px solid var(--line);border-radius:30px;padding:7px 10px;color:var(--muted)}
+.panel{background:linear-gradient(145deg,#172230,#111925);border:1px solid var(--line);border-radius:18px;padding:16px;margin:12px 0;box-shadow:0 12px 30px #0003}.section{font-size:11px;letter-spacing:1.6px;font-weight:800;color:var(--muted);margin-bottom:13px}.filebox{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.choose{background:#26394d;color:var(--text);border:1px solid #3a536b;border-radius:12px;padding:12px 15px;font-weight:750;cursor:pointer}.choose input{display:none}.filename{font-size:12px;color:var(--muted);overflow-wrap:anywhere;flex:1;min-width:130px}audio{width:100%;margin-top:14px;height:42px}.transport{display:flex;gap:10px;margin-top:12px}.btn{border:0;border-radius:13px;padding:14px 16px;font-size:14px;font-weight:850;cursor:pointer}.play{flex:1;background:#25364a;color:#fff}.fx{flex:1.25;background:var(--cyan);color:#06151a}.fx.active{background:var(--orange);color:#211306}.btn:disabled{opacity:.35;cursor:not-allowed}.status{font-size:12px;color:var(--muted);min-height:18px;margin-top:12px;line-height:1.45}.status.error{color:#ff9c9c}
+.hero{display:flex;align-items:center;justify-content:space-between;gap:10px}.hero strong{font-size:18px;letter-spacing:1px}.hero small{display:block;color:var(--muted);font-size:11px;margin-top:4px}.live{width:9px;height:9px;border-radius:50%;background:#536274;box-shadow:0 0 0 5px #53627420}.live.on{background:var(--green);box-shadow:0 0 14px var(--green)}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}.control{background:var(--panel2);border:1px solid var(--line);border-radius:14px;padding:13px}.control.full{grid-column:1/-1}.row{display:flex;justify-content:space-between;align-items:center;gap:8px}.name{font-size:12px;font-weight:750;color:#d8e4ef}.value{font-size:12px;font-weight:850;color:var(--cyan);font-variant-numeric:tabular-nums}input[type=range]{width:100%;accent-color:var(--cyan);margin:15px 0 3px}input[type=number]{width:72px;background:#0b121c;border:1px solid var(--line);border-radius:8px;color:var(--text);padding:7px;text-align:center;font-weight:800}.seg{display:flex;gap:6px;margin-top:11px}.seg button{flex:1;border:1px solid var(--line);background:#0d1520;color:var(--muted);border-radius:9px;padding:10px 4px;font-size:11px;font-weight:800}.seg button.sel{background:#1a4650;border-color:#2d9aa5;color:#aaf7ff}.hint{font-size:11px;color:var(--muted);line-height:1.55;margin-top:12px}.foot{text-align:center;color:#718398;font-size:10px;line-height:1.6;margin:17px 8px}
+@media(max-width:360px){.grid{gap:8px}.control{padding:10px}.btn{padding:13px 9px;font-size:12px}}
+</style>
+</head>
+<body>
+<main>
+ <header class="top"><div><div class="brand">D<span>.</span>ECHO</div><div class="sub">DUB ECHO · WEB FX</div></div><div class="pill">MOBILE AUDIO ENGINE</div></header>
+ <section class="panel">
+  <div class="section">01 / SOURCE</div>
+  <div class="filebox"><label class="choose">＋ Chọn nhạc<input id="file" type="file" accept="audio/*,.mp3,.wav,.m4a,.aac,.ogg"></label><div id="fileInfo" class="filename">Chưa chọn nhạc</div></div>
+  <audio id="player" controls preload="metadata" playsinline></audio>
+  <div class="transport"><button id="play" class="btn play" disabled>▶ PHÁT</button><button id="echo" class="btn fx" disabled>DUB ECHO OFF</button></div>
+  <div class="control full" style="margin-top:12px">
+   <div class="row"><span class="name">FX LEVER · OFF / ON</span><span id="leverVal" class="value">OFF</span></div>
+   <input id="fxLever" type="range" min="0" max="100" step="100" value="0" disabled aria-label="Bật hoặc tắt Dub Echo">
+   <div class="hint">Kéo sang phải để bật, kéo về trái để tắt. Bạn cũng có thể chạm nút DUB ECHO phía trên.</div>
+  </div>
+  <div id="status" class="status" role="status" aria-live="polite">Chọn một file nhạc để bắt đầu.</div>
+ </section>
+ <section class="panel">
+  <div class="hero"><div><strong>DUB ECHO</strong><small>Echo màu âm · feedback · filter</small></div><div id="live" class="live"></div></div>
+  <div class="grid" style="margin-top:16px">
+   <div class="control"><div class="row"><span class="name">BPM</span><span id="bpmVal" class="value">140</span></div><input id="bpm" type="range" min="60" max="200" value="140"><div class="hint">Tempo đồng bộ hiệu ứng</div></div>
+   <div class="control"><div class="row"><span class="name">TIME</span><span id="timeVal" class="value">1/8 · 54 ms</span></div><div class="seg"><button id="time8" class="sel">1/8</button><button id="time4">1/4</button></div><div class="hint">Thời gian lặp theo BPM</div></div>
+   <div class="control"><div class="row"><span class="name">INTENSITY</span><span id="intVal" class="value">55%</span></div><input id="intensity" type="range" min="0" max="100" value="55"></div>
+   <div class="control"><div class="row"><span class="name">FEEDBACK</span><span id="fbVal" class="value">48%</span></div><input id="feedback" type="range" min="0" max="82" value="48"></div>
+   <div class="control full"><div class="row"><span class="name">TONE / FILTER</span><span id="toneVal" class="value">2.8 kHz</span></div><input id="tone" type="range" min="400" max="9000" value="2800"><div class="hint">Giảm Tone để Echo tối và dày hơn; tăng Tone để tiếng lặp sáng hơn.</div></div>
+   <div class="control full"><div class="row"><span class="name">ECHO SOURCE</span><span class="value" id="sourceVal">ALL</span></div><div class="seg"><button class="sel" data-source="all">ALL</button><button data-source="mid">MID</button><button data-source="high">HIGH</button></div><div class="hint">Chọn dải tần được đưa vào Echo. Nhạc gốc vẫn giữ nguyên.</div></div>
+  </div>
+ </section>
+ <div class="foot">D.ECHO · Dub Echo emulation using Web Audio API<br>Âm thanh phụ thuộc trình duyệt, thiết bị và file nguồn.</div>
+</main>
+<script>
+'use strict';
+const $ = id => document.getElementById(id);
+const player = $('player'), fileInput = $('file'), playBtn = $('play'), echoBtn = $('echo'), fxLever = $('fxLever');
+let audioCtx = null, sourceNode = null, objectUrl = null, echoActive = false;
+let dryGain, sendGain, bandHP, bandLP, splitter, merger, delayL, delayR, toneL, toneR, fbL, fbR, wetL, wetR, shaperL, shaperR, master;
+let beatDivision = 8;
+function setStatus(message, error=false){$('status').textContent=message;$('status').classList.toggle('error',error)}
+function makeShaper(amount=1.8){const node=audioCtx.createWaveShaper();const n=2048,curve=new Float32Array(n);for(let i=0;i<n;i++){const x=i*2/(n-1)-1;curve[i]=Math.tanh(amount*x)/Math.tanh(amount)}node.curve=curve;node.oversample='4x';return node}
+function initAudio(){
+ if(audioCtx)return;
+ const AC=window.AudioContext||window.webkitAudioContext;
+ if(!AC)throw new Error('Trình duyệt này không hỗ trợ Web Audio.');
+ audioCtx=new AC();
+ sourceNode=audioCtx.createMediaElementSource(player);
+ dryGain=audioCtx.createGain();dryGain.gain.value=1;
+ sendGain=audioCtx.createGain();sendGain.gain.value=0;
+ bandHP=audioCtx.createBiquadFilter();bandHP.type='highpass';bandHP.frequency.value=20;bandHP.Q.value=.7;
+ bandLP=audioCtx.createBiquadFilter();bandLP.type='lowpass';bandLP.frequency.value=20000;bandLP.Q.value=.7;
+ splitter=audioCtx.createChannelSplitter(2);merger=audioCtx.createChannelMerger(2);
+ delayL=audioCtx.createDelay(2);delayR=audioCtx.createDelay(2);
+ toneL=audioCtx.createBiquadFilter();toneR=audioCtx.createBiquadFilter();toneL.type=toneR.type='lowpass';toneL.Q.value=toneR.Q.value=.7;
+ fbL=audioCtx.createGain();fbR=audioCtx.createGain();
+ wetL=audioCtx.createGain();wetR=audioCtx.createGain();
+ shaperL=makeShaper();shaperR=makeShaper();master=audioCtx.createGain();master.gain.value=.92;
+ sourceNode.connect(dryGain);dryGain.connect(master);
+ sourceNode.connect(sendGain);sendGain.connect(bandHP);bandHP.connect(bandLP);bandLP.connect(splitter);
+ splitter.connect(delayL,0);splitter.connect(delayR,1);
+ delayL.connect(toneL);delayR.connect(toneR);
+ toneL.connect(shaperL);toneR.connect(shaperR);
+ shaperL.connect(wetL);shaperR.connect(wetR);wetL.connect(merger,0,0);wetR.connect(merger,0,1);merger.connect(master);master.connect(audioCtx.destination);
+ // Cross-feedback tạo cảm giác stereo chuyển động; giới hạn gain để tránh feedback quá mức.
+ toneL.connect(fbL);fbL.connect(delayR);toneR.connect(fbR);fbR.connect(delayL);
+ wetL.gain.value=wetR.gain.value=0;
+ updateAudioSettings();
+}
+function updateAudioSettings(){
+ $('bpmVal').textContent=$('bpm').value+' BPM';
+ const ms=60000/(Number($('bpm').value)*beatDivision);
+ $('timeVal').textContent='1/'+beatDivision+' · '+Math.round(ms)+' ms';
+ $('intVal').textContent=$('intensity').value+'%';$('fbVal').textContent=$('feedback').value+'%';
+ $('toneVal').textContent=(Number($('tone').value)/1000).toFixed(1)+' kHz';
+ if(!audioCtx)return;
+ const now=audioCtx.currentTime;
+ const delay=60000/(Number($('bpm').value)*beatDivision)/1000;
+ delayL.delayTime.setTargetAtTime(delay,now,.025);delayR.delayTime.setTargetAtTime(delay,now,.025);
+ const feedback=Number($('feedback').value)/100;
+ fbL.gain.setTargetAtTime(feedback,now,.025);fbR.gain.setTargetAtTime(feedback,now,.025);
+ toneL.frequency.setTargetAtTime(Number($('tone').value),now,.025);toneR.frequency.setTargetAtTime(Number($('tone').value),now,.025);
+ const wet=.72*(Number($('intensity').value)/100);
+ wetL.gain.setTargetAtTime(wet,now,.025);wetR.gain.setTargetAtTime(wet,now,.025);
+}
+function setSource(mode){
+ $('sourceVal').textContent=mode.toUpperCase();
+ document.querySelectorAll('[data-source]').forEach(b=>b.classList.toggle('sel',b.dataset.source===mode));
+ if(!audioCtx)return;
+ const now=audioCtx.currentTime;
+ if(mode==='mid'){bandHP.frequency.setTargetAtTime(250,now,.04);bandLP.frequency.setTargetAtTime(2500,now,.04)}
+ else if(mode==='high'){bandHP.frequency.setTargetAtTime(2500,now,.04);bandLP.frequency.setTargetAtTime(20000,now,.04)}
+ else{bandHP.frequency.setTargetAtTime(20,now,.04);bandLP.frequency.setTargetAtTime(20000,now,.04)}
+}
+async function setEchoActive(next){
+ try{
+  initAudio();
+  if(audioCtx.state==='suspended')await audioCtx.resume();
+  if(next&&player.paused){setStatus('Hãy nhấn PHÁT trước khi bật DUB ECHO.');fxLever.value='0';$('leverVal').textContent='OFF';return;}
+  const now=audioCtx.currentTime;
+  if(next===echoActive)return;
+  if(next){
+   updateAudioSettings();sendGain.gain.cancelScheduledValues(now);
+   sendGain.gain.setTargetAtTime(Number($('intensity').value)/100,now,.025);
+   echoActive=true;echoBtn.classList.add('active');echoBtn.textContent='DUB ECHO ON';
+   $('live').classList.add('on');fxLever.value='100';$('leverVal').textContent='ON';
+   setStatus('DUB ECHO đang hoạt động · đuôi Echo sẽ tự tan khi tắt.');
+  }else{
+   sendGain.gain.cancelScheduledValues(now);sendGain.gain.setTargetAtTime(0,now,.035);
+   echoActive=false;echoBtn.classList.remove('active');echoBtn.textContent='DUB ECHO OFF';
+   $('live').classList.remove('on');fxLever.value='0';$('leverVal').textContent='OFF';
+   setStatus('Đã ngắt tín hiệu vào Echo. Đang để đuôi hiệu ứng tự tan.');
+  }
+ }catch(e){fxLever.value=echoActive?'100':'0';$('leverVal').textContent=echoActive?'ON':'OFF';setStatus('Lỗi hiệu ứng: '+e.message,true)}
+}
+fileInput.addEventListener('change',()=>{
+ const file=fileInput.files&&fileInput.files[0];if(!file)return;
+ if(objectUrl)URL.revokeObjectURL(objectUrl);
+ objectUrl=URL.createObjectURL(file);player.src=objectUrl;player.load();
+ $('fileInfo').textContent=file.name+' · '+(file.size/1048576).toFixed(1)+' MB';
+ playBtn.disabled=false;echoBtn.disabled=false;fxLever.disabled=false;fxLever.value='0';$('leverVal').textContent='OFF';playBtn.textContent='▶ PHÁT';
+ echoActive=false;echoBtn.classList.remove('active');echoBtn.textContent='DUB ECHO OFF';$('live').classList.remove('on');fxLever.value='0';$('leverVal').textContent='OFF';
+ setStatus('Đã nạp file. Nhấn PHÁT để nghe.');
+});
+playBtn.addEventListener('click',async()=>{
+ try{initAudio();if(audioCtx.state==='suspended')await audioCtx.resume();
+  if(player.paused){await player.play();playBtn.textContent='Ⅱ TẠM DỪNG';setStatus('Đang phát nhạc.');}
+  else{player.pause();playBtn.textContent='▶ PHÁT';setStatus('Đã tạm dừng.');}
+ }catch(e){setStatus('Không phát được: '+e.message,true)}
+});
+player.addEventListener('play',()=>{playBtn.textContent='Ⅱ TẠM DỪNG'});
+player.addEventListener('pause',()=>{playBtn.textContent='▶ PHÁT'});
+player.addEventListener('ended',()=>{playBtn.textContent='▶ PHÁT';if(echoActive){echoActive=false;sendGain.gain.setTargetAtTime(0,audioCtx.currentTime,.03);echoBtn.classList.remove('active');echoBtn.textContent='DUB ECHO OFF';$('live').classList.remove('on');fxLever.value='0';$('leverVal').textContent='OFF'}});
+echoBtn.addEventListener('click',()=>setEchoActive(!echoActive));
+fxLever.addEventListener('input',()=>{
+ const next=Number(fxLever.value)>=50;
+ $('leverVal').textContent=next?'ON':'OFF';
+ setEchoActive(next);
+});
+['bpm','intensity','feedback','tone'].forEach(id=>$(id).addEventListener('input',()=>{updateAudioSettings();if(id==='intensity'&&audioCtx&&echoActive)sendGain.gain.setTargetAtTime(Number($('intensity').value)/100,audioCtx.currentTime,.025)}));
+$('time8').addEventListener('click',()=>{beatDivision=8;$('time8').classList.add('sel');$('time4').classList.remove('sel');updateAudioSettings()});
+$('time4').addEventListener('click',()=>{beatDivision=4;$('time4').classList.add('sel');$('time8').classList.remove('sel');updateAudioSettings()});
+document.querySelectorAll('[data-source]').forEach(b=>b.addEventListener('click',()=>{setSource(b.dataset.source)}));
+setSource('all');updateAudioSettings();
+window.addEventListener('pagehide',()=>{if(objectUrl)URL.revokeObjectURL(objectUrl)});
+</script>
+</body>
+</html>
